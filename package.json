@@ -9,12 +9,14 @@
   },
   "scripts": {
     "dev": "node --watch server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "seed:admin": "node scripts/seed-admin.js"
   },
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "jose": "^6.3.1",
     "mongodb": "^8.0.0",
     "zod": "^4.6.7"
   }

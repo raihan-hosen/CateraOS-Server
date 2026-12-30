@@ -17,6 +17,9 @@ const schema = z.object({
     ),
   MONGODB_DB: z.string().min(1, 'MONGODB_DB is required'),
   CLIENT_URL: z.string().url('CLIENT_URL must be a valid URL'),
+  // Public JWKS endpoint exposed by the client's BetterAuth.
+  // Optional — defaults to {CLIENT_URL}/api/auth/jwks below.
+  JWKS_URL: z.string().url('JWKS_URL must be a valid URL').optional(),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -29,4 +32,10 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = parsed.data;
+export const env = {
+  ...parsed.data,
+  // Default JWKS endpoint: the client's BetterAuth (no trailing slash).
+  JWKS_URL:
+    parsed.data.JWKS_URL ??
+    `${parsed.data.CLIENT_URL.replace(/\/$/, '')}/api/auth/jwks`,
+};

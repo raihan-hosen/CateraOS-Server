@@ -11,8 +11,9 @@ import { env } from './env.js';
 const cached = globalThis.__cateraMongo ?? (globalThis.__cateraMongo = { client: null, promise: null });
 
 export async function getDb() {
-  // Connection already open → reuse it.
-  if (cached.client) return cached.client.db();
+  // Connection already open → reuse it. Always pass the database name:
+  // client.db() with no argument falls back to the driver default ("test").
+  if (cached.client) return cached.client.db(env.MONGODB_DB);
 
   // First call → start connecting; concurrent calls await the same promise.
   if (!cached.promise) {
