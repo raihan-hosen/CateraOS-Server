@@ -1,23 +1,15 @@
-import express from 'express';
-import {
-  getPackages,
-  createPackage,
-  updatePackage,
-  deletePackage
-} from '../controllers/package.controller.js';
+var express = require('express');
+var {
+  getPackagesPublic,
+  getPackageDetails
+} = require('../controllers/package.controller.js');
 
-const router = express.Router();
+var router = express.Router();
 
-// Manager: Get own packages (auth required, managerId from token)
-router.get('/', getPackages);
+// Public: Get packages with search, filter, sort and pagination
+router.get('/', getPackagesPublic);
 
-// Manager: Create package (auth required)
-router.post('/', requireAuth, createPackage);
+// Public: Get package details with business info
+router.get('/:id', getPackageDetails);
 
-// Manager: Update package (auth required, manager can only edit their own)
-router.put('/:id', requireAuth, updatePackage);
-
-// Manager: Soft delete package (auth required)
-router.delete('/:id', requireAuth, deletePackage);
-
-export default router;
+module.exports = router;
