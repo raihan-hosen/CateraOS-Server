@@ -2,6 +2,7 @@ import { Router } from 'express';
 import healthRoutes from './health.routes.js';
 import usersRoutes from './users.routes.js';
 import categoryRoutes from './category.routes.js';
+import packageRoutes from './package.routes.js';
 
 const router = Router();
 
@@ -16,5 +17,9 @@ router.use('/users', usersRoutes);
 // Categories API
 router.use('/api/categories', categoryRoutes);
 router.use('/categories', categoryRoutes);
+
+// Packages API
+router.use('/api/packages', packageRoutes);
+router.use('/packages', packageRoutes);
 
 export default router;

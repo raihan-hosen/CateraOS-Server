@@ -1,5 +1,4 @@
 import express from 'express';
-import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 import {
   getCategories,
   createCategory,
