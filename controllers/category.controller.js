@@ -1,96 +1,54 @@
+import { ObjectId } from 'mongodb';
 import { getDb } from '../config/db.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { ApiError } from '../utils/ApiError.js';
 
-export const getCategories = async (req, res) => {
-  try {
-    const db = await getDb();
-    const categories = await db.collection('categories')
-      .find()
-      .sort({ name: 1 })
-      .toArray();
-    res.json({ success: true, categories });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
+const oid = (v) => (ObjectId.isValid(v) ? new ObjectId(v) : null);
 
-export const createCategory = async (req, res) => {
-  try {
-    const { name, description, image } = req.body;
+export const getCategories = asyncHandler(async (_req, res) => {
+  const db = await getDb();
+  const categories = await db.collection('categories').find({}).sort({ name: 1 }).toArray();
+  res.json({ success: true, categories });
+});
 
-    // Check if category with same name (case-insensitive) exists
-    const existing = await db.collection('categories').findOne({ name: name.toLowerCase() });
-    if (existing) {
-      return res.status(400).json({ success: false, message: 'Category name already exists' });
-    }
+function clean(body) {
+  return {
+    name: String(body?.name || '').trim(),
+    description: String(body?.description || '').trim(),
+    image: String(body?.image || '').trim(),
+  };
+}
 
-    const category = {
-      name: name.toLowerCase(),
-      description,
-      image,
-      createdAt: new Date()
-    };
+export const createCategory = asyncHandler(async (req, res) => {
+  const db = await getDb();
+  const data = clean(req.body);
+  if (!data.name) return res.status(422).json({ success: false, message: 'Category name is required', errors: [{ field: 'name', message: 'Name is required' }] });
+  const existing = await db.collection('categories').findOne({ name: { $regex: `^${data.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } });
+  if (existing) throw new ApiError(409, 'Category name already exists');
+  const doc = { ...data, createdAt: new Date(), updatedAt: new Date() };
+  const result = await db.collection('categories').insertOne(doc);
+  res.status(201).json({ success: true, category: { ...doc, _id: result.insertedId } });
+});
 
-    const result = await db.collection('categories').insertOne(category);
-    res.status(201).json({ success: true, category: { id: result.insertedId, ...category } });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
+export const updateCategory = asyncHandler(async (req, res) => {
+  const db = await getDb();
+  const id = oid(req.params.id); if (!id) throw new ApiError(404, 'Category not found');
+  const data = clean(req.body);
+  if (!data.name) return res.status(422).json({ success: false, message: 'Category name is required', errors: [{ field: 'name', message: 'Name is required' }] });
+  const current = await db.collection('categories').findOne({ _id: id }); if (!current) throw new ApiError(404, 'Category not found');
+  const dup = await db.collection('categories').findOne({ _id: { $ne: id }, name: { $regex: `^${data.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } });
+  if (dup) throw new ApiError(409, 'Category name already exists');
+  await db.collection('categories').updateOne({ _id: id }, { $set: { ...data, updatedAt: new Date() } });
+  res.json({ success: true, category: { ...current, ...data } });
+});
 
-export const updateCategory = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { name, description, image } = req.body;
-
-    // Check if new name already exists (case-insensitive), excluding current category
-    const existing = await db.collection('categories').findOne({
-      name: name.toLowerCase(),
-      _id: { $ne: new require('mongodb').ObjectId(id) }
-    });
-    if (existing) {
-      return res.status(400).json({ success: false, message: 'Category name already exists' });
-    }
-
-    const category = {
-      name: name.toLowerCase(),
-      description,
-      image
-    };
-
-    const result = await db.collection('categories').updateOne(
-      { _id: new require('mongodb').ObjectId(id) },
-      { $set: category }
-    );
-
-    if (result.matchedCount === 0) {
-      return res.status(404).json({ success: false, message: 'Category not found' });
-    }
-
-    res.json({ success: true, category });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
-
-export const deleteCategory = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { name } = req.body;
-
-    // Check if any packages use this category
-    // For now, we'll check if the category exists and delete it
-    // In a production app, you'd also check the packages collection
-    
-    const result = await db.collection('categories').deleteOne({
-      _id: new require('mongodb').ObjectId(id)
-    });
-
-    if (result.deletedCount === 0) {
-      return res.status(404).json({ success: false, message: 'Category not found' });
-    }
-
-    res.json({ success: true, message: 'Category deleted' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
+export const deleteCategory = asyncHandler(async (req, res) => {
+  const db = await getDb();
+  const id = oid(req.params.id); if (!id) throw new ApiError(404, 'Category not found');
+  const category = await db.collection('categories').findOne({ _id: id });
+  if (!category) throw new ApiError(404, 'Category not found');
+  const inUse = await db.collection('packages').exists({ category: { $in: [category.name, category._id, String(category._id)] } });
+  if (inUse) throw new ApiError(409, `Cannot delete "${category.name}" because packages still use this category.`);
+  await db.collection('categories').deleteOne({ _id: id });
+  res.json({ success: true, message: 'Category deleted' });
+});
