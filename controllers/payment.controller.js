@@ -103,31 +103,36 @@ async function markPaid(db, transaction, gatewayResponse) {
 
 async function handleCallback(expected) {
   return async (req, res) => {
-    const db = await getDb();
-    await ensureIndexes(db);
-    const body = req.body || {};
+    const body = { ...(req.body || {}), ...(req.query || {}) };
     const transactionId = body.tran_id || body.transaction_id;
-    const outcome = expected;
-    if (transactionId && outcome === 'success') {
-      const { transaction, valid, validation, reason } = await validateWithGateway(db, body);
-      if (!transaction) return res.redirect(`${clientUrl()}/payment-result?status=fail&transaction_id=${encodeURIComponent(transactionId)}`);
-      if (valid) await markPaid(db, transaction, validation);
-      else if (transaction.status === 'Pending') await db.collection('transactions').updateOne({ _id: transaction._id, status: 'Pending' }, { $set: { status: 'Failed', gatewayResponse: validation || body, failureReason: reason } }).catch(() => {});
-      return res.redirect(`${clientUrl()}/payment-result?status=${valid ? 'success' : 'fail'}&transaction_id=${encodeURIComponent(transactionId)}`);
+    const failRedirect = `${clientUrl()}/payment-result?status=${expected === 'cancel' ? 'cancel' : 'fail'}${transactionId ? `&transaction_id=${encodeURIComponent(transactionId)}` : ''}`;
+    try {
+      const db = await getDb();
+      await ensureIndexes(db).catch(() => {});
+      if (transactionId && expected === 'success') {
+        const { transaction, valid, validation, reason } = await validateWithGateway(db, body);
+        if (!transaction) return res.redirect(`${clientUrl()}/payment-result?status=fail&transaction_id=${encodeURIComponent(transactionId)}`);
+        if (valid) await markPaid(db, transaction, validation);
+        else if (transaction.status === 'Pending') await db.collection('transactions').updateOne({ _id: transaction._id, status: 'Pending' }, { $set: { status: 'Failed', gatewayResponse: validation || body, failureReason: reason } }).catch(() => {});
+        return res.redirect(`${clientUrl()}/payment-result?status=${valid ? 'success' : 'fail'}&transaction_id=${encodeURIComponent(transactionId)}`);
+      }
+      if (transactionId) {
+        await db.collection('transactions').updateOne(
+          { transactionId, status: 'Pending' },
+          { $set: { status: 'Failed', gatewayResponse: body, failureReason: expected === 'cancel' ? 'Cancelled by customer' : 'Payment failed' } }
+        ).catch(() => {});
+      }
+      return res.redirect(failRedirect);
+    } catch (err) {
+      console.error('[payment:callback]', expected, err?.message || err);
+      return res.redirect(failRedirect);
     }
-    if (transactionId) {
-      await db.collection('transactions').updateOne(
-        { transactionId, status: 'Pending' },
-        { $set: { status: 'Failed', gatewayResponse: body, failureReason: outcome === 'cancel' ? 'Cancelled by customer' : 'Payment failed' } }
-      ).catch(() => {});
-    }
-    if (req.path?.includes('ipn')) return res.json({ success: true });
-    return res.redirect(`${clientUrl()}/payment-result?status=${outcome === 'cancel' ? 'cancel' : 'fail'}${transactionId ? `&transaction_id=${encodeURIComponent(transactionId)}` : ''}`);
   };
 }
-export const successHandler = asyncHandler(handleCallback('success'));
-export const failHandler = asyncHandler(handleCallback('fail'));
-export const cancelHandler = asyncHandler(handleCallback('cancel'));
+// Callbacks must always redirect the browser back to the client, never JSON errors.
+export const successHandler = handleCallback('success');
+export const failHandler = handleCallback('fail');
+export const cancelHandler = handleCallback('cancel');
 export const ipnHandler = asyncHandler(async (req, res) => {
   const db = await getDb();
   await ensureIndexes(db);
