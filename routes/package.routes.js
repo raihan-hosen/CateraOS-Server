@@ -1,12 +1,11 @@
 import express from 'express';
-import * as packageController from '../controllers/package.controller.js';
-
+import * as c from '../controllers/package.controller.js';
+import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 const router = express.Router();
-
-// Public: Get packages with search, filter, sort and pagination
-router.get('/', packageController.getPackagesPublic);
-
-// Public: Get package details with business info
-router.get('/:id', packageController.getPackageDetails);
-
+router.get('/', c.getPackagesPublic);
+router.get('/manager', requireAuth, requireRole('manager', 'admin'), c.getPackages);
+router.post('/', requireAuth, requireRole('manager', 'admin'), c.createPackage);
+router.put('/:id', requireAuth, requireRole('manager', 'admin'), c.updatePackage);
+router.delete('/:id', requireAuth, requireRole('manager', 'admin'), c.deletePackage);
+router.get('/:id', c.getPackageDetails);
 export default router;
