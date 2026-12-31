@@ -1,0 +1,16 @@
+import express from 'express';
+import * as c from '../controllers/payment.controller.js';
+import { requireAuth } from '../middleware/auth.middleware.js';
+const router = express.Router();
+router.post('/initiate/:bookingId', requireAuth, c.initiatePayment);
+router.post('/:bookingId/initiate', requireAuth, c.initiatePayment);
+router.get('/mine', requireAuth, c.listMyTransactions);
+router.get('/status/:transactionId', requireAuth, c.checkTransactionStatus);
+router.post('/success', c.successHandler);
+router.post('/fail', c.failHandler);
+router.post('/cancel', c.cancelHandler);
+router.post('/ipn', c.ipnHandler);
+router.get('/success', c.successHandler);
+router.get('/fail', c.failHandler);
+router.get('/cancel', c.cancelHandler);
+export default router;

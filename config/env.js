@@ -20,6 +20,12 @@ const schema = z.object({
   // Public JWKS endpoint exposed by the client's BetterAuth.
   // Optional — defaults to {CLIENT_URL}/api/auth/jwks below.
   JWKS_URL: z.string().url('JWKS_URL must be a valid URL').optional(),
+  SERVER_URL: z.string().url('SERVER_URL must be a valid URL').optional(),
+  SSLCZ_STORE_ID: z.string().optional(),
+  SSLCZ_STORE_PASSWORD: z.string().optional(),
+  SSLCZ_IS_LIVE: z.enum(['true', 'false']).optional(),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().optional(),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -38,4 +44,9 @@ export const env = {
   JWKS_URL:
     parsed.data.JWKS_URL ??
     `${parsed.data.CLIENT_URL.replace(/\/$/, '')}/api/auth/jwks`,
+  SERVER_URL:
+    parsed.data.SERVER_URL ??
+    `http://localhost:${parsed.data.PORT}`,
+  SSLCZ_IS_LIVE: parsed.data.SSLCZ_IS_LIVE === 'true',
+  GEMINI_MODEL: parsed.data.GEMINI_MODEL || 'gemini-2.0-flash',
 };
