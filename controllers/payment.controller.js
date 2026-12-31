@@ -76,13 +76,23 @@ async function validateWithGateway(db, body) {
   const transaction = await db.collection('transactions').findOne({ transactionId: body.tran_id || body.transaction_id });
   if (!transaction) return { transaction: null, valid: false, reason: 'Transaction not found' };
   if (!body.val_id) return { transaction, valid: false, reason: 'Missing validation id' };
-  const qs = new URLSearchParams({ store_id: env.SSLCZ_STORE_ID || '', store_passwd: env.SSLCZ_STORE_PASSWORD || '', v: '1', tran_id: transaction.transactionId, val_id: body.val_id });
-  const response = await fetch(`${gatewayBase()}/validator/api/validationserverapi.php?${qs}`);
-  const data = await response.json().catch(() => ({}));
-  const valid = data.status === 'VALID' && String(data.tran_id) === String(transaction.transactionId)
+  const qs = new URLSearchParams({
+    val_id: String(body.val_id),
+    store_id: env.SSLCZ_STORE_ID || '',
+    store_passwd: env.SSLCZ_STORE_PASSWORD || '',
+    format: 'json',
+    v: '1',
+  });
+  const response = await fetch(`${gatewayBase()}/validator/api/validationserverAPI.php?${qs}`);
+  const text = await response.text();
+  let data = {};
+  try { data = JSON.parse(text); } catch { data = { raw: text?.slice?.(0, 300) || '' }; }
+  const status = String(data.status || '').toUpperCase();
+  const valid = (status === 'VALID' || status === 'VALIDATED')
+    && String(data.tran_id) === String(transaction.transactionId)
     && String(data.currency || 'BDT').toUpperCase() === String(transaction.currency).toUpperCase()
     && Math.abs(Number(data.amount) - Number(transaction.amount)) < 0.01;
-  return { transaction, valid, validation: data, reason: valid ? '' : 'Gateway validation failed or amount/currency mismatch' };
+  return { transaction, valid, validation: data, reason: valid ? '' : `Gateway validation failed (status=${data.status || 'unknown'})` };
 }
 
 async function markPaid(db, transaction, gatewayResponse) {
