@@ -1,0 +1,12 @@
+import express from 'express';
+import * as c from '../controllers/profile.controller.js';
+import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
+const router = express.Router();
+router.get('/me', requireAuth, c.getProfile);
+router.put('/me', requireAuth, c.updateProfile);
+router.put('/customer', requireAuth, requireRole('customer'), c.updateCustomerProfile);
+router.put('/manager', requireAuth, requireRole('manager', 'admin'), c.updateManagerProfile);
+router.post('/bookings/:bookingId/review', requireAuth, requireRole('customer'), c.addReview);
+router.get('/package/:packageId/reviews', c.getPackageReviews);
+router.get('/testimonials', c.getTestimonials);
+export default router;
