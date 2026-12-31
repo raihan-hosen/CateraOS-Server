@@ -1,0 +1,10 @@
+import express from 'express';
+import * as c from '../controllers/transaction.controller.js';
+import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
+const router = express.Router();
+router.get('/manager', requireAuth, requireRole('manager', 'admin'), c.listManagerTransactions);
+router.get('/revenue/stats', requireAuth, requireRole('admin'), c.getRevenueStats);
+router.get('/', requireAuth, requireRole('admin'), c.listTransactions);
+router.get('/:transactionId', requireAuth, requireRole('admin', 'manager'), c.getTransactionDetails);
+router.post('/:transactionId/refund', requireAuth, requireRole('admin'), c.processRefund);
+export default router;
