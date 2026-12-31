@@ -7,6 +7,8 @@ import { errorHandler } from './middleware/errorHandler.middleware.js';
 import { securityHeaders, sanitizeInput } from './middleware/security.middleware.js';
 
 const app = express();
+// Needed on Vercel/proxies so req.ip and rate limiting see the real client IP.
+app.set('trust proxy', 1);
 
 app.disable('x-powered-by');
 

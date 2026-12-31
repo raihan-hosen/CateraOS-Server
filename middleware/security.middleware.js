@@ -15,7 +15,7 @@ export function securityHeaders(req, res, next) {
 function hasUnsafeKey(value, depth = 0) {
   if (!value || typeof value !== 'object' || depth > 8) return false;
   for (const [key, child] of Object.entries(value)) {
-    if (key.startsWith('$') || key.includes('.') || key.includes('\0')) return true;
+    if (key.includes('$') || key.includes('[') || key.includes('.') || key.includes('\0')) return true;
     if (hasUnsafeKey(child, depth + 1)) return true;
   }
   return false;

@@ -11,6 +11,7 @@ npm install
 cp .env.example .env   # fill every value
 npm run dev            # http://localhost:5000
 npm run seed:admin     # optional: create/promote the admin from env
+npm run seed:demo      # optional once: demo categories + 3 public packages
 ```
 
 Required env: `PORT`, `MONGODB_URI`, `MONGODB_DB`, `CLIENT_URL`, `SERVER_URL`, `SSLCZ_STORE_ID`, `SSLCZ_STORE_PASSWORD`, `SSLCZ_IS_LIVE`, `GEMINI_API_KEY`, `GEMINI_MODEL`. Optionally `JWKS_URL` (defaults to `{CLIENT_URL}/api/auth/jwks`).
