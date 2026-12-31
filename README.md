@@ -1,91 +1,49 @@
-# CateraOS-Server
+# CateraOS Server
 
-Express + MongoDB API for CateraOS.
+Express + official MongoDB driver API for **CateraOS**, an online catering booking platform. Fixed price per person; the server always calculates totals from stored package prices.
 
-## Run locally
+Live URL: set `SERVER_URL` in production (see `.env.example`). Health check: `GET /health`.
+
+## Setup
 
 ```bash
 npm install
+cp .env.example .env   # fill every value
 npm run dev            # http://localhost:5000
+npm run seed:admin     # optional: create/promote the admin from env
 ```
 
-`.env` must point at the **same MongoDB database the Next.js client uses**
-(otherwise tokens verify but user lookups miss) — see `.env.example`.
+Required env: `PORT`, `MONGODB_URI`, `MONGODB_DB`, `CLIENT_URL`, `SERVER_URL`, `SSLCZ_STORE_ID`, `SSLCZ_STORE_PASSWORD`, `SSLCZ_IS_LIVE`, `GEMINI_API_KEY`, `GEMINI_MODEL`. Optionally `JWKS_URL` (defaults to `{CLIENT_URL}/api/auth/jwks`).
+
+SSLCommerz sandbox: register a store at <https://sandbox.sslcommerz.com/>, copy its Store ID/Password, keep `SSLCZ_IS_LIVE=false`. Add `SERVER_URL/api/payments/ipn` as the IPN/callback base the gateway can reach (a public URL in production).
+
+Gemini: create a key at <https://aistudio.google.com/apikey> and set `GEMINI_MODEL` (for example `gemini-2.0-flash`).
 
 ## Auth
 
-Requests carry a **Bearer JWT** signed by the client's BetterAuth and are
-verified here against the client's public JWKS (`{CLIENT_URL}/api/auth/jwks`,
-override with `JWKS_URL`). The server never handles BetterAuth's secret.
+BetterAuth runs in the client. Send `Authorization: Bearer <JWT>` (from `GET {CLIENT_URL}/api/auth/token` while signed in). Express verifies the JWT against the client's JWKS, then loads the user's current role and active status from MongoDB — token role claims are never trusted. Roles: `customer`, `manager`, `admin`.
 
-| Status | Meaning |
-| ------ | ------- |
-| `401`  | Not signed in — missing, malformed, expired or forged token, or the user is gone |
-| `403`  | Signed in but not allowed — deactivated account or wrong role |
+## Key routes
 
-On every request the user id comes from the **verified token**, then the
-**role and active status are loaded fresh from MongoDB** — nothing about
-identity or role is ever read from the request body.
+| Area | Routes |
+| --- | --- |
+| Health | `GET /health` |
+| Packages | public list/details; manager CRUD at `/api/packages` (`GET /manager`, `POST`, `PUT`, `DELETE`) |
+| Bookings | `POST/GET /api/bookings`, detail, customer cancel/report-issue, manager accept/reject/move (one step, atomic) |
+| Notifications | `GET /api/notifications`, `POST /api/notifications/:id/read` |
+| Payments | `POST /api/payments/initiate/:bookingId`, status, success/fail/cancel/IPN callbacks |
+| Profile & reviews | `GET/PUT /api/profile/me`, reviews, package reviews, testimonials |
+| Admin | `/api/admin/*` users, packages, bookings, issues |
+| Transactions | admin list/details/refund, manager list, revenue stats |
+| Analytics | `/api/analytics/customer|manager|admin|dashboard` (aggregation, Asia/Dhaka months, Paid-only revenue) |
+| AI chat | `POST /api/chat` (rate-limited, grounded in real available packages) |
 
-| Route | Access | Purpose |
-| ----- | ------ | ------- |
-| `GET /api/users/me` | any signed-in user | The current user |
-| `GET /api/users` | `admin` role | List all users (403 for other roles) |
+Booking flow: `Pending → Confirmed → Preparation → In Progress → Completed`, plus `Rejected`/`Cancelled` (customer cancel only from `Pending`). Payment only for `Completed` bookings; marked `Paid` only after SSLCommerz validation API verification. Awaiting Payment = `Completed` and payment not `Paid`/`Refunded`.
 
-## Seeding the admin account
+## Deploy (Vercel)
 
-```bash
-npm run seed:admin
-```
+This repo is a Vercel serverless deployment: `api/index.js` exports the Express app and `vercel.json` rewrites all paths to it. The MongoDB client is cached on `globalThis` so warm invocations reuse it. Set every env var in the Vercel project (Production + Preview), set `CLIENT_URL` to the live client origin, and allow the live domain in MongoDB Atlas Network Access. Rate limits are per-instance in-memory guards for abuse smoothing; they are not a distributed quota.
 
-Reads `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (8+ chars, upper + lower +
-number) and optional `ADMIN_IMAGE` from env. **Idempotent** — running it twice
-just promotes/reactivates the same user and resets the password to the env
-value.
+## Packages
 
-## Testing with Postman (or curl)
-
-The JWT expires in **15 minutes**, so mint a fresh one per test session.
-
-**1. Copy a token — two options:**
-
-- *Option A (easiest):* sign in once, then read the token from the response:
-
-  ```
-  POST http://localhost:3000/api/auth/sign-in/email
-  Headers: Content-Type: application/json, Origin: http://localhost:3000
-  Body:    { "email": "admin@cateraos.dev", "password": "AdminPass123" }
-  ```
-
-  The JSON body contains the **session** token — for the API you need the
-  JWT instead, so follow with:
-
-  ```
-  GET http://localhost:3000/api/auth/token        (send the session cookie)
-  → { "token": "eyJhbGciOiJFZERTQSIs…" }         ← this is the Bearer JWT
-  ```
-
-  In Postman: run the sign-in request → *Code → cURL* shows the
-  `better-auth.session_token` cookie → add it to the second request's
-  Cookies, or simply use *Code → cURL* for both and paste the JWT.
-
-- *Option B (browser):* log in at `http://localhost:3000/login`, open
-  DevTools → **Network** → any `get-session` request → Response Headers →
-  **`set-auth-jwt`** → copy its value.
-
-**2. Send it:**
-
-```
-GET http://localhost:5000/api/users/me
-Authorization: Bearer <paste JWT here>
-```
-
-**3. Expected results:**
-
-| Request | Result |
-| ------- | ------ |
-| `GET /api/users/me` with no header | **401** Not signed in |
-| `GET /api/users/me` with a customer JWT | **200** that customer's profile |
-| `GET /api/users` with a customer JWT | **403** requires role: admin |
-| `GET /api/users` with the admin JWT | **200** user list |
-| Any request with a tampered/forged JWT | **401** Invalid or expired token |
+Express 5, MongoDB driver 8, `jose` (JWT/JWKS), `zod`, `cors`, `dotenv`.
