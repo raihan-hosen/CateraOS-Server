@@ -46,7 +46,7 @@ export const env = {
     `${parsed.data.CLIENT_URL.replace(/\/$/, '')}/api/auth/jwks`,
   SERVER_URL:
     parsed.data.SERVER_URL ??
-    `http://localhost:${parsed.data.PORT}`,
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${parsed.data.PORT}`),
   SSLCZ_IS_LIVE: parsed.data.SSLCZ_IS_LIVE === 'true',
   GEMINI_MODEL: parsed.data.GEMINI_MODEL || 'gemini-2.0-flash',
 };

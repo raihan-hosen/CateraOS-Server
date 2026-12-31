@@ -51,12 +51,19 @@ export const initiatePayment = asyncHandler(async (req, res) => {
   try {
     const response = await fetch(`${gatewayBase()}/gwprocess/v4/api.php`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.GatewayPageURL) throw new Error('Gateway did not return a payment URL');
+    if (!response.ok || !data.GatewayPageURL) {
+      const reason = data.failedreason || data.directPaymentURLBank || 'Gateway did not return a payment URL';
+      console.error('[sslcommerz:init] failed', { status: response.status, reason, data });
+      await db.collection('transactions').updateOne({ transactionId }, { $set: { status: 'Failed', failureReason: String(reason), gatewayResponse: data } });
+      throw new ApiError(502, `Payment gateway could not start the payment: ${String(reason)}`);
+    }
     await db.collection('transactions').updateOne({ transactionId }, { $set: { gatewayResponse: data } });
     // Prompt requires gateway URL only (plus the transaction id the client needs to poll).
     return res.json({ success: true, gatewayUrl: data.GatewayPageURL, transactionId, amount, currency: 'BDT' });
-  } catch {
-    await db.collection('transactions').updateOne({ transactionId }, { $set: { status: 'Failed', failureReason: 'Gateway initiation failed' } });
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    console.error('[sslcommerz:init] error', err?.message || err);
+    await db.collection('transactions').updateOne({ transactionId }, { $set: { status: 'Failed', failureReason: err?.message || 'Gateway initiation failed' } });
     throw new ApiError(502, 'Payment gateway could not start the payment. Please retry.');
   }
 });
