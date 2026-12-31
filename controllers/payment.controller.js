@@ -101,7 +101,7 @@ async function markPaid(db, transaction, gatewayResponse) {
   return true;
 }
 
-async function handleCallback(expected) {
+function handleCallback(expected) {
   return async (req, res) => {
     const body = { ...(req.body || {}), ...(req.query || {}) };
     const transactionId = body.tran_id || body.transaction_id;
