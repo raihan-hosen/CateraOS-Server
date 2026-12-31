@@ -1,6 +1,9 @@
-exports.getPackagesPublic = async function (req, res) {
+import { getDb } from '../config/db.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+
+export const getPackagesPublic = async function (req, res) {
   try {
-    var db = await require('../config/db.js').getDb();
+    const db = await getDb();
 
     var search = req.query.search;
     var category = req.query.category;
@@ -15,7 +18,7 @@ exports.getPackagesPublic = async function (req, res) {
     var skip = (currentPage - 1) * pageSize;
 
     var filter = {
-      availability: true
+      availability: true,
     };
 
     var searchRegex = null;
@@ -60,12 +63,12 @@ exports.getPackagesPublic = async function (req, res) {
   }
 };
 
-exports.getPackageDetails = async function (req, res) {
+export const getPackageDetails = async function (req, res) {
   try {
-    var id = req.params.id;
-    var db = await require('../config/db.js').getDb();
+    const id = req.params.id;
+    const db = await getDb();
 
-    var packageDoc = await db.collection('packages')
+    const packageDoc = await db.collection('packages')
       .findOne({
         _id: new (require('mongodb')).ObjectId(id),
         availability: true
@@ -84,16 +87,16 @@ exports.getPackageDetails = async function (req, res) {
   }
 };
 
-exports.getPackages = async function (req, res) {
+export const getPackages = async function (req, res) {
   try {
-    var managerId = req.user?.id;
+    const managerId = req.user?.id;
 
     if (!managerId) {
       return res.status(401).json({ success: false, message: 'Not signed in' });
     }
 
-    var db = await require('../config/db.js').getDb();
-    var packages = await db.collection('packages')
+    const db = await getDb();
+    const packages = await db.collection('packages')
       .find({ managerId })
       .sort({ name: 1 })
       .toArray();

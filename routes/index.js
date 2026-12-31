@@ -1,10 +1,10 @@
-var express = require('express');
-var healthRoutes = require('./health.routes.js');
-var usersRoutes = require('./users.routes.js');
-var categoryRoutes = require('./category.routes.js');
-var packageRoutes = require('./package.routes.js');
+import express from 'express';
+import healthRoutes from './health.routes.js';
+import usersRoutes from './users.routes.js';
+import categoryRoutes from './category.routes.js';
+import packageRoutes from './package.routes.js';
 
-var router = express.Router();
+const router = express.Router();
 
 router.use('/health', healthRoutes);
 router.use('/api/users', usersRoutes);
@@ -14,4 +14,4 @@ router.use('/categories', categoryRoutes);
 router.use('/api/packages', packageRoutes);
 router.use('/packages', packageRoutes);
 
-module.exports = router;
+export default router;

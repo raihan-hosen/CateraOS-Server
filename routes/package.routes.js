@@ -1,15 +1,12 @@
-var express = require('express');
-var {
-  getPackagesPublic,
-  getPackageDetails
-} = require('../controllers/package.controller.js');
+import express from 'express';
+import * as packageController from '../controllers/package.controller.js';
 
-var router = express.Router();
+const router = express.Router();
 
 // Public: Get packages with search, filter, sort and pagination
-router.get('/', getPackagesPublic);
+router.get('/', packageController.getPackagesPublic);
 
 // Public: Get package details with business info
-router.get('/:id', getPackageDetails);
+router.get('/:id', packageController.getPackageDetails);
 
-module.exports = router;
+export default router;
