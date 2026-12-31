@@ -42,12 +42,15 @@ export const initiatePayment = asyncHandler(async (req, res) => {
     total_amount: amount.toFixed(2), currency: 'BDT', tran_id: transactionId,
     success_url: `${serverUrl()}/api/payments/success`, fail_url: `${serverUrl()}/api/payments/fail`,
     cancel_url: `${serverUrl()}/api/payments/cancel`, ipn_url: `${serverUrl()}/api/payments/ipn`,
+    emi_option: '0',
     cus_name: req.user.name || 'CateraOS customer', cus_email: req.user.email || 'customer@example.com',
-    cus_phone: req.user.phone || '01XXXXXXXXX', cus_add1: booking.location || 'Dhaka', cus_city: 'Dhaka', cus_postcode: '1000', cus_country: 'Bangladesh',
+    cus_phone: req.user.phone || '01700000000', cus_add1: booking.location || 'Dhaka',
+    cus_city: 'Dhaka', cus_state: 'Dhaka', cus_postcode: '1000', cus_country: 'Bangladesh',
     shipping_method: 'NO', num_of_item: '1',
-    ship_name: req.user.name || 'CateraOS customer', ship_add1: booking.location || 'Dhaka', ship_city: 'Dhaka', ship_postcode: '1000', ship_country: 'Bangladesh',
     product_name: `CateraOS ${booking.eventType} booking`, product_category: 'Catering', product_profile: 'general',
-    multi_card_name: '', value_a: String(booking._id),
+    ship_name: req.user.name || 'CateraOS customer', ship_add1: booking.location || 'Dhaka',
+    ship_city: 'Dhaka', ship_state: 'Dhaka', ship_postcode: '1000', ship_country: 'Bangladesh',
+    value_a: String(booking._id),
   });
   try {
     const response = await fetch(`${gatewayBase()}/gwprocess/v4/api.php`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
